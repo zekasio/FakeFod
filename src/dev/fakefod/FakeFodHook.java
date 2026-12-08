@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.AssetManager;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
@@ -14,6 +15,7 @@ import android.os.PowerManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import java.io.InputStream;
@@ -30,12 +32,17 @@ public class FakeFodHook implements IXposedHookLoadPackage {
     private static final String SYSTEMUI_PKG = "com.android.systemui";
     private static final String MODULE_PKG = "dev.fakefod";
     private static final int STATE_KEYGUARD = 1;
-    private static final int CANVAS_DP = 128; // Compact hardware-friendly FOD hit box (Lottie plays in FodEffectOverlay)
+    private static final int CANVAS_DP = 128;
 
     private volatile Handler mainHandler;
     private volatile WeakReference<Object> mediatorRef = new WeakReference<>(null);
     private volatile WeakReference<Object> statusBarStateRef = new WeakReference<>(null);
     private volatile WeakReference<FakeFodView> fodViewRef = new WeakReference<>(null);
+    private volatile WeakReference<ViewGroup> panelViewRef = new WeakReference<>(null);
+    private volatile WeakReference<View> kgStatusViewRef = new WeakReference<>(null);
+    private volatile WeakReference<View> editModeViewRef = new WeakReference<>(null);
+    private volatile WeakReference<View> qsBlurViewRef = new WeakReference<>(null);
+
     private volatile boolean receiverRegistered = false;
     private volatile FodConfig config = new FodConfig();
     private volatile long loadedIconVersion = -1L;
@@ -54,11 +61,10 @@ public class FakeFodHook implements IXposedHookLoadPackage {
         } catch (Throwable ignored) {
             return;
         }
-        XposedBridge.log(TAG + "Initializing v3 (Original One UI Lottie) in com.android.systemui");
+        XposedBridge.log(TAG + "Initializing v2.5 in com.android.systemui");
 
         hookKeyguardViewMediator(lpparam.classLoader);
         hookStatusBarStateController(lpparam.classLoader);
-        hookLockStar(lpparam.classLoader);
         hookNotificationShadeWindowView(lpparam.classLoader);
     }
 
@@ -75,7 +81,6 @@ public class FakeFodHook implements IXposedHookLoadPackage {
     private Bitmap loadActiveIcon(Context ctx, AssetManager am) {
         Bitmap custom = FodConfig.loadCustomIconViaProvider(ctx);
         if (custom != null) {
-            XposedBridge.log(TAG + "Loaded user-selected custom icon (" + custom.getWidth() + "x" + custom.getHeight() + ")");
             return custom;
         }
         if (am == null) return null;
@@ -85,6 +90,17 @@ public class FakeFodHook implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + "Could not load default fod_icon.png: " + t);
             return null;
         }
+    }
+
+    private View findByName(View root, String idName) {
+        try {
+            Resources res = root.getResources();
+            int id = res.getIdentifier(idName, "id", SYSTEMUI_PKG);
+            if (id != 0) {
+                return root.findViewById(id);
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 
     private void hookKeyguardViewMediator(ClassLoader cl) {
@@ -112,7 +128,6 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     scheduleUpdateVisibility(0);
-                    scheduleUpdateVisibility(180);
                 }
             });
 
@@ -129,8 +144,6 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                 protected void afterHookedMethod(MethodHookParam param) {
                     isDozing = false;
                     scheduleUpdateVisibility(0);
-                    scheduleUpdateVisibility(150);
-                    scheduleUpdateVisibility(400);
                 }
             });
         } catch (Throwable t) {
@@ -160,7 +173,6 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                     if (param.args != null && param.args.length > 0 && param.args[0] instanceof Integer) {
                         currentState = (Integer) param.args[0];
                         scheduleUpdateVisibility(0);
-                        scheduleUpdateVisibility(150);
                     }
                 }
             });
@@ -177,30 +189,6 @@ public class FakeFodHook implements IXposedHookLoadPackage {
             });
         } catch (Throwable t) {
             XposedBridge.log(TAG + "Failed hooking StatusBarStateControllerImpl: " + t);
-        }
-    }
-
-    private void hookLockStar(ClassLoader cl) {
-        try {
-            Class<?> lsContainer = XposedHelpers.findClass("com.android.systemui.lockstar.LockStarViewContainer", cl);
-            XposedBridge.hookAllMethods(lsContainer, "setVisibility", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    scheduleUpdateVisibility(0);
-                    scheduleUpdateVisibility(120);
-                }
-            });
-            XposedBridge.hookAllMethods(lsContainer, "onLayout", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    FakeFodView v = fodViewRef.get();
-                    if (v != null && v.getVisibility() == View.VISIBLE) {
-                        v.bringToFront();
-                    }
-                }
-            });
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + "LockStarViewContainer hook skipped: " + t);
         }
     }
 
@@ -237,8 +225,6 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                                     } else if (Intent.ACTION_SCREEN_ON.equals(act)) {
                                         isDozing = false;
                                         scheduleUpdateVisibility(0);
-                                        scheduleUpdateVisibility(150);
-                                        scheduleUpdateVisibility(400);
                                     } else if (Intent.ACTION_SCREEN_OFF.equals(act)) {
                                         isDozing = true;
                                         scheduleUpdateVisibility(0);
@@ -248,6 +234,21 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                                 }
                             }, filter, Context.RECEIVER_EXPORTED);
                         }
+
+                        // Locate NotificationPanelView and One UI lockscreen sibling views for exact Z-order & 0ms sync
+                        View panel = findByName(root, "notification_panel");
+                        ViewGroup container = (panel instanceof ViewGroup) ? (ViewGroup) panel : root;
+                        panelViewRef = new WeakReference<>(container);
+
+                        View kgStatus = findByName(root, "keyguard_status_view");
+                        View editMode = findByName(root, "keyguard_edit_mode_container");
+                        View qsBlur = findByName(root, "qs_new_blur");
+                        View qsBlurContainer = findByName(root, "qs_new_blur_view");
+                        View lockstar = findByName(root, "lockstar_view_container");
+
+                        kgStatusViewRef = new WeakReference<>(kgStatus);
+                        editModeViewRef = new WeakReference<>(editMode);
+                        qsBlurViewRef = new WeakReference<>(qsBlur);
 
                         View existing = root.findViewWithTag("fake_fod_overlay");
                         if (existing instanceof FakeFodView) {
@@ -264,17 +265,44 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                         FodEffectOverlay effectOverlay = new FodEffectOverlay(ctx.getApplicationContext(), modAssets);
                         fodView.setExternalOverlay(effectOverlay);
                         fodView.setTag("fake_fod_overlay");
-                        fodView.setElevation(60f * d);
-                        fodView.setTranslationZ(60f * d);
                         fodView.setVisibility(View.GONE);
 
                         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(canvasSizePx, canvasSizePx);
                         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
                         lp.bottomMargin = computeBottomMarginPx(d);
 
-                        root.addView(fodView, lp);
+                        // Insert right after lockstar_view_container / keyguard_status_view, and BEFORE qs_new_blur_view & qs_frame!
+                        int insertIdx = -1;
+                        if (lockstar != null && lockstar.getParent() == container) {
+                            insertIdx = container.indexOfChild(lockstar) + 1;
+                        } else if (kgStatus != null && kgStatus.getParent() == container) {
+                            insertIdx = container.indexOfChild(kgStatus) + 1;
+                        } else if (qsBlurContainer != null && qsBlurContainer.getParent() == container) {
+                            insertIdx = container.indexOfChild(qsBlurContainer);
+                        }
+
+                        if (insertIdx >= 0 && insertIdx <= container.getChildCount()) {
+                            container.addView(fodView, insertIdx, lp);
+                        } else {
+                            container.addView(fodView, lp);
+                        }
+
                         fodViewRef = new WeakReference<>(fodView);
-                        XposedBridge.log(TAG + "Attached FakeFodView v3 (Original One UI Lottie) to NotificationShadeWindowView");
+
+                        // Frame-accurate sync with One UI lockscreen fade, Quick Settings drag, and Edit Mode!
+                        container.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                            @Override
+                            public boolean onPreDraw() {
+                                syncWithLockscreenFrame();
+                                return true;
+                            }
+                        });
+
+                        XposedBridge.log(TAG + "Attached FakeFodView v2.5 to " + container.getClass().getSimpleName()
+                                + " at idx=" + insertIdx
+                                + " (kgStatus=" + (kgStatus != null)
+                                + ", editMode=" + (editMode != null)
+                                + ", qsBlur=" + (qsBlur != null) + ")");
                         scheduleUpdateVisibility(0);
                     } catch (Throwable t) {
                         XposedBridge.log(TAG + "Error attaching FakeFodView: " + t);
@@ -283,6 +311,91 @@ public class FakeFodHook implements IXposedHookLoadPackage {
             });
         } catch (Throwable t) {
             XposedBridge.log(TAG + "Failed hooking NotificationShadeWindowView: " + t);
+        }
+    }
+
+    private void syncWithLockscreenFrame() {
+        FakeFodView view = fodViewRef.get();
+        if (view == null) return;
+
+        // Re-resolve keyguard_status_view lazily if needed (FaceWidget can attach slightly after)
+        View kgStatus = kgStatusViewRef.get();
+        if (kgStatus == null) {
+            ViewGroup p = panelViewRef.get();
+            if (p != null) {
+                kgStatus = findByName(p, "keyguard_status_view");
+                if (kgStatus != null) kgStatusViewRef = new WeakReference<>(kgStatus);
+            }
+        }
+
+        // 1. Instant hide if in Lockscreen / LockStar Edit Mode
+        View editMode = editModeViewRef.get();
+        if (editMode != null && editMode.getVisibility() == View.VISIBLE && editMode.getAlpha() > 0.02f) {
+            if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+            return;
+        }
+
+        // 2. Check keyguard state & dozing
+        Object sb = statusBarStateRef.get();
+        if (sb != null) {
+            try {
+                Object st = XposedHelpers.callMethod(sb, "getState");
+                if (st instanceof Integer) currentState = (Integer) st;
+                Object dz = XposedHelpers.callMethod(sb, "isDozing");
+                if (dz instanceof Boolean) isDozing = (Boolean) dz;
+            } catch (Throwable ignored) {}
+        }
+
+        if (currentState != STATE_KEYGUARD || isDozing) {
+            if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+            return;
+        }
+
+        // 3. Check mediator occlusion (e.g. camera / edit activity over lockscreen)
+        Object mediator = mediatorRef.get();
+        if (mediator != null) {
+            try {
+                Object res = XposedHelpers.callMethod(mediator, "isShowingAndNotOccluded");
+                if (res instanceof Boolean && !((Boolean) res)) {
+                    if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+                    return;
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        // 4. Mirror SecKeyguardStatusView visibility & alpha (fades out instantaneously when dragging QS/Shade!)
+        float targetAlpha = 1f;
+        if (kgStatus != null) {
+            if (kgStatus.getVisibility() != View.VISIBLE) {
+                if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+                return;
+            }
+            targetAlpha = kgStatus.getAlpha();
+            if (targetAlpha <= 0.05f) {
+                if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+                return;
+            }
+        }
+
+        // 5. Also hide immediately if QS blur view is visibly fading in on top
+        View qsBlur = qsBlurViewRef.get();
+        if (qsBlur != null && qsBlur.getVisibility() == View.VISIBLE) {
+            float qsAlpha = qsBlur.getAlpha();
+            if (qsAlpha > 0.15f) {
+                // Smoothly fade out as QS pulls down
+                targetAlpha = Math.min(targetAlpha, Math.max(0f, 1f - (qsAlpha * 2.5f)));
+                if (targetAlpha <= 0.05f) {
+                    if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+                    return;
+                }
+            }
+        }
+
+        if (view.getVisibility() != View.VISIBLE) {
+            view.setVisibility(View.VISIBLE);
+        }
+        if (Math.abs(view.getAlpha() - targetAlpha) > 0.01f) {
+            view.setAlpha(targetAlpha);
         }
     }
 
@@ -330,58 +443,9 @@ public class FakeFodHook implements IXposedHookLoadPackage {
             mainHandler = h;
         }
         if (delayMs <= 0) {
-            h.post(this::updateVisibility);
+            h.post(this::syncWithLockscreenFrame);
         } else {
-            h.postDelayed(this::updateVisibility, delayMs);
-        }
-    }
-
-    private void updateVisibility() {
-        FakeFodView view = fodViewRef.get();
-        if (view == null) return;
-
-        Context ctx = view.getContext();
-        boolean interactive = true;
-        boolean kgLocked = false;
-        try {
-            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            if (pm != null) interactive = pm.isInteractive();
-            KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null) kgLocked = km.isKeyguardLocked();
-        } catch (Throwable ignored) {}
-
-        boolean showingAndNotOccluded = kgLocked;
-        Object mediator = mediatorRef.get();
-        if (mediator != null) {
-            try {
-                Object res = XposedHelpers.callMethod(mediator, "isShowingAndNotOccluded");
-                if (res instanceof Boolean) {
-                    showingAndNotOccluded = (Boolean) res;
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        Object sb = statusBarStateRef.get();
-        if (sb != null) {
-            try {
-                Object st = XposedHelpers.callMethod(sb, "getState");
-                if (st instanceof Integer) {
-                    currentState = (Integer) st;
-                }
-                Object dz = XposedHelpers.callMethod(sb, "isDozing");
-                if (dz instanceof Boolean) {
-                    isDozing = (Boolean) dz;
-                }
-            } catch (Throwable ignored) {}
-        }
-
-        boolean shouldShow = interactive && (currentState == STATE_KEYGUARD) && !isDozing && showingAndNotOccluded;
-        int targetVis = shouldShow ? View.VISIBLE : View.GONE;
-        if (view.getVisibility() != targetVis) {
-            view.setVisibility(targetVis);
-        }
-        if (shouldShow) {
-            view.bringToFront();
+            h.postDelayed(this::syncWithLockscreenFrame, delayMs);
         }
     }
 
