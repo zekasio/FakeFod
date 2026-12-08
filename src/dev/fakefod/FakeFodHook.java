@@ -38,6 +38,8 @@ public class FakeFodHook implements IXposedHookLoadPackage {
     private volatile WeakReference<FakeFodView> fodViewRef = new WeakReference<>(null);
     private volatile boolean receiverRegistered = false;
     private volatile FodConfig config = new FodConfig();
+    private volatile long loadedIconVersion = -1L;
+    private volatile AssetManager cachedModAssets = null;
 
     private volatile int currentState = 0;
     private volatile boolean isDozing = false;
@@ -70,12 +72,17 @@ public class FakeFodHook implements IXposedHookLoadPackage {
         }
     }
 
-    private Bitmap loadModuleIcon(AssetManager am) {
+    private Bitmap loadActiveIcon(Context ctx, AssetManager am) {
+        Bitmap custom = FodConfig.loadCustomIconViaProvider(ctx);
+        if (custom != null) {
+            XposedBridge.log(TAG + "Loaded user-selected custom icon (" + custom.getWidth() + "x" + custom.getHeight() + ")");
+            return custom;
+        }
         if (am == null) return null;
         try (InputStream is = am.open("fod_icon.png")) {
             return BitmapFactory.decodeStream(is);
         } catch (Throwable t) {
-            XposedBridge.log(TAG + "Could not load fod_icon.png: " + t);
+            XposedBridge.log(TAG + "Could not load default fod_icon.png: " + t);
             return null;
         }
     }
@@ -209,7 +216,9 @@ public class FakeFodHook implements IXposedHookLoadPackage {
 
                         config = FodConfig.loadFromProvider(ctx);
                         AssetManager modAssets = getModuleAssets(ctx);
-                        Bitmap iconBmp = loadModuleIcon(modAssets);
+                        cachedModAssets = modAssets;
+                        Bitmap iconBmp = loadActiveIcon(ctx, modAssets);
+                        loadedIconVersion = config.iconVersion;
 
                         if (!receiverRegistered) {
                             receiverRegistered = true;
@@ -294,6 +303,13 @@ public class FakeFodHook implements IXposedHookLoadPackage {
         Runnable r = () -> {
             FakeFodView v = fodViewRef.get();
             if (v == null) return;
+            if (config.iconVersion != loadedIconVersion) {
+                loadedIconVersion = config.iconVersion;
+                Bitmap bmp = loadActiveIcon(v.getContext(), cachedModAssets);
+                if (bmp != null) {
+                    v.setCustomIcon(bmp);
+                }
+            }
             v.setConfig(config);
             ViewGroup.LayoutParams lp = v.getLayoutParams();
             if (lp instanceof FrameLayout.LayoutParams) {

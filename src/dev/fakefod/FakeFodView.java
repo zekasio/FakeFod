@@ -108,6 +108,11 @@ public class FakeFodView extends View {
         invalidate();
     }
 
+    public void setCustomIcon(Bitmap bmp) {
+        this.customIcon = bmp;
+        invalidate();
+    }
+
     public void setExternalOverlay(FodEffectOverlay overlay) {
         this.externalOverlay = overlay;
         if (overlay != null) {
@@ -203,7 +208,7 @@ public class FakeFodView extends View {
         if (useCustom) {
             iconRect.set(cx - baseR, cy - baseR, cx + baseR, cy + baseR);
             canvas.drawBitmap(customIcon, null, iconRect, bmpPaint);
-            if (config.iconStyle == FodConfig.ICON_NOBG_WITH_FP) {
+            if (config.iconStyle == FodConfig.ICON_CUSTOM_WITH_FP) {
                 fpPaint.setColor(Color.argb(215, 255, 255, 255));
                 drawFingerprintGlyph(canvas, cx, cy, baseR * 0.56f);
             }

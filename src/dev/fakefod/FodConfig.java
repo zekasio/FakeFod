@@ -4,12 +4,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
+
+import java.io.File;
+import java.io.InputStream;
 
 public class FodConfig {
     public static final String PREFS_NAME = "fake_fod_prefs";
     public static final String ACTION_UPDATE = "dev.fakefod.ACTION_UPDATE_CONFIG";
     public static final Uri CONFIG_URI = Uri.parse("content://dev.fakefod.config/settings");
+    public static final Uri ICON_URI = Uri.parse("content://dev.fakefod.config/icon");
+    public static final String CUSTOM_ICON_FILE = "custom_icon.png";
 
     // Original Samsung One UI & LockStar Lottie animations
     public static final int ANIM_RIPPLE = 0;
@@ -20,8 +27,8 @@ public class FodConfig {
     public static final int ANIM_GREEN_CIRCLE = 5;
 
     // Icon styles
-    public static final int ICON_NOBG_PURE = 0;
-    public static final int ICON_NOBG_WITH_FP = 1;
+    public static final int ICON_CUSTOM_PURE = 0;
+    public static final int ICON_CUSTOM_WITH_FP = 1;
     public static final int ICON_ONEUI_FP = 2;
 
     public static final String[] ANIM_NAMES = new String[]{
@@ -43,30 +50,59 @@ public class FodConfig {
     };
 
     public static final String[] ICON_NAMES = new String[]{
-            "İndirdiğin nobg Küre (Saf)",
-            "nobg Küre + Parmak İzi Çizgisi",
+            "Özel İkon / Küre (Saf)",
+            "Özel İkon + Parmak İzi Çizgisi",
             "Orijinal One UI Parmak İzi"
     };
 
     public int animStyle = ANIM_RIPPLE;
-    public int iconStyle = ICON_NOBG_PURE;
+    public int iconStyle = ICON_CUSTOM_PURE;
     public int holdMs = 500;
     public int sizeDp = 64;
     public int bottomDp = 146;
+    public long iconVersion = 0L;
 
     public String getAnimAssetPath() {
         int idx = Math.max(0, Math.min(ANIM_FILES.length - 1, animStyle));
         return ANIM_FILES[idx];
     }
 
+    public static File getCustomIconFile(Context ctx) {
+        return new File(ctx.getFilesDir(), CUSTOM_ICON_FILE);
+    }
+
+    public static Bitmap loadCustomIconLocal(Context ctx) {
+        File f = getCustomIconFile(ctx);
+        if (f.exists() && f.length() > 0) {
+            Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+            if (bmp != null) return bmp;
+        }
+        try (InputStream is = ctx.getAssets().open("fod_icon.png")) {
+            return BitmapFactory.decodeStream(is);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static Bitmap loadCustomIconViaProvider(Context ctx) {
+        try (InputStream is = ctx.getContentResolver().openInputStream(ICON_URI)) {
+            if (is != null) {
+                Bitmap bmp = BitmapFactory.decodeStream(is);
+                if (bmp != null) return bmp;
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
     public static FodConfig loadFromPrefs(Context ctx) {
         FodConfig c = new FodConfig();
         SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         c.animStyle = sp.getInt("animStyle", ANIM_RIPPLE);
-        c.iconStyle = sp.getInt("iconStyle", ICON_NOBG_PURE);
+        c.iconStyle = sp.getInt("iconStyle", ICON_CUSTOM_PURE);
         c.holdMs = sp.getInt("holdMs", 500);
         c.sizeDp = sp.getInt("sizeDp", 64);
         c.bottomDp = sp.getInt("bottomDp", 146);
+        c.iconVersion = sp.getLong("iconVersion", 0L);
         return c;
     }
 
@@ -77,6 +113,7 @@ public class FodConfig {
                 .putInt("holdMs", holdMs)
                 .putInt("sizeDp", sizeDp)
                 .putInt("bottomDp", bottomDp)
+                .putLong("iconVersion", iconVersion)
                 .apply();
     }
 
@@ -87,6 +124,7 @@ public class FodConfig {
         i.putExtra("holdMs", holdMs);
         i.putExtra("sizeDp", sizeDp);
         i.putExtra("bottomDp", bottomDp);
+        i.putExtra("iconVersion", iconVersion);
         return i;
     }
 
@@ -97,6 +135,7 @@ public class FodConfig {
         c.holdMs = i.getIntExtra("holdMs", fallback.holdMs);
         c.sizeDp = i.getIntExtra("sizeDp", fallback.sizeDp);
         c.bottomDp = i.getIntExtra("bottomDp", fallback.bottomDp);
+        c.iconVersion = i.getLongExtra("iconVersion", fallback.iconVersion);
         return c;
     }
 
@@ -111,6 +150,9 @@ public class FodConfig {
                 c.holdMs = cur.getInt(2);
                 c.sizeDp = cur.getInt(3);
                 c.bottomDp = cur.getInt(4);
+                if (cur.getColumnCount() > 5) {
+                    c.iconVersion = cur.getLong(5);
+                }
             }
         } catch (Throwable ignored) {
         } finally {
