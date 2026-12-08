@@ -63,7 +63,7 @@ public class FakeFodHook implements IXposedHookLoadPackage {
         } catch (Throwable ignored) {
             return;
         }
-        XposedBridge.log(TAG + "Initializing v2.5 in com.android.systemui");
+        XposedBridge.log(TAG + "Initializing v2.7 in com.android.systemui");
 
         hookKeyguardViewMediator(lpparam.classLoader);
         hookStatusBarStateController(lpparam.classLoader);
@@ -260,16 +260,13 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                             }, filter, Context.RECEIVER_EXPORTED);
                         }
 
-                        // Locate NotificationPanelView and One UI lockscreen sibling views for exact Z-order & 0ms sync
-                        View panel = findByName(root, "notification_panel");
-                        ViewGroup container = (panel instanceof ViewGroup) ? (ViewGroup) panel : root;
-                        panelViewRef = new WeakReference<>(container);
+                        // Keep FakeFodView on NotificationShadeWindowView (root) so NotificationPanelView never steals touches,
+                        // while observing NotificationPanelView's lockscreen/QS/edit-mode sibling views for 0ms visibility sync.
+                        panelViewRef = new WeakReference<>(root);
 
                         View kgStatus = findByName(root, "keyguard_status_view");
                         View editMode = findByName(root, "keyguard_edit_mode_container");
                         View qsBlur = findByName(root, "qs_new_blur");
-                        View qsBlurContainer = findByName(root, "qs_new_blur_view");
-                        View lockstar = findByName(root, "lockstar_view_container");
 
                         kgStatusViewRef = new WeakReference<>(kgStatus);
                         editModeViewRef = new WeakReference<>(editMode);
@@ -290,32 +287,19 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                         FodEffectOverlay effectOverlay = new FodEffectOverlay(ctx.getApplicationContext(), modAssets);
                         fodView.setExternalOverlay(effectOverlay);
                         fodView.setTag("fake_fod_overlay");
+                        fodView.setElevation(60f * d);
+                        fodView.setTranslationZ(60f * d);
                         fodView.setVisibility(View.GONE);
 
                         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(canvasSizePx, canvasSizePx);
                         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
                         lp.bottomMargin = computeBottomMarginPx(d);
 
-                        // Insert right after lockstar_view_container / keyguard_status_view, and BEFORE qs_new_blur_view & qs_frame!
-                        int insertIdx = -1;
-                        if (lockstar != null && lockstar.getParent() == container) {
-                            insertIdx = container.indexOfChild(lockstar) + 1;
-                        } else if (kgStatus != null && kgStatus.getParent() == container) {
-                            insertIdx = container.indexOfChild(kgStatus) + 1;
-                        } else if (qsBlurContainer != null && qsBlurContainer.getParent() == container) {
-                            insertIdx = container.indexOfChild(qsBlurContainer);
-                        }
-
-                        if (insertIdx >= 0 && insertIdx <= container.getChildCount()) {
-                            container.addView(fodView, insertIdx, lp);
-                        } else {
-                            container.addView(fodView, lp);
-                        }
-
+                        root.addView(fodView, lp);
                         fodViewRef = new WeakReference<>(fodView);
 
                         // Frame-accurate sync with One UI lockscreen fade, Quick Settings drag, and Edit Mode!
-                        container.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                        root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
                             @Override
                             public boolean onPreDraw() {
                                 syncWithLockscreenFrame();
@@ -323,8 +307,7 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                             }
                         });
 
-                        XposedBridge.log(TAG + "Attached FakeFodView v2.5 to " + container.getClass().getSimpleName()
-                                + " at idx=" + insertIdx
+                        XposedBridge.log(TAG + "Attached FakeFodView v2.7 to NotificationShadeWindowView"
                                 + " (kgStatus=" + (kgStatus != null)
                                 + ", editMode=" + (editMode != null)
                                 + ", qsBlur=" + (qsBlur != null) + ")");
@@ -424,6 +407,7 @@ public class FakeFodHook implements IXposedHookLoadPackage {
 
         if (view.getVisibility() != View.VISIBLE) {
             view.setVisibility(View.VISIBLE);
+            view.bringToFront();
         }
         if (Math.abs(view.getAlpha() - targetAlpha) > 0.01f) {
             view.setAlpha(targetAlpha);

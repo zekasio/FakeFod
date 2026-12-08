@@ -195,10 +195,13 @@ public class FakeFodView extends View {
             int maxDim = Math.min(getWidth(), getHeight());
             int desiredPx = (int) (config.animSizeDp * 0.65f * density);
             int animSize = Math.max((int) (baseR * 2.2f), Math.min(maxDim, desiredPx));
-            int left = (int) (cx - animSize / 2f);
-            int top = (int) (cy - animSize / 2f);
-            effectDrawable.setBounds(left, top, left + animSize, top + animSize);
+            float left = cx - animSize / 2f;
+            float top = cy - animSize / 2f;
+            canvas.save();
+            canvas.translate(left, top);
+            effectDrawable.setBounds(0, 0, animSize, animSize);
             effectDrawable.draw(canvas);
+            canvas.restore();
         }
 
         // 2. Icon rendering (uses GPU View scaleX/scaleY instead of software invalidate loops)
@@ -213,9 +216,12 @@ public class FakeFodView extends View {
         } else if (oneUiIconDrawable.getComposition() != null) {
             canvas.drawCircle(cx, cy, baseR, bgPaint);
             canvas.drawCircle(cx, cy, baseR, ringPaint);
-            int r = (int) (baseR * 0.92f);
-            oneUiIconDrawable.setBounds((int) (cx - r), (int) (cy - r), (int) (cx + r), (int) (cy + r));
+            int iconSize = (int) (baseR * 1.9f);
+            canvas.save();
+            canvas.translate(cx - iconSize / 2f, cy - iconSize / 2f);
+            oneUiIconDrawable.setBounds(0, 0, iconSize, iconSize);
             oneUiIconDrawable.draw(canvas);
+            canvas.restore();
         } else {
             canvas.drawCircle(cx, cy, baseR, bgPaint);
             canvas.drawCircle(cx, cy, baseR, ringPaint);
