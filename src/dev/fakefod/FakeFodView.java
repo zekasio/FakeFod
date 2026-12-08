@@ -225,13 +225,6 @@ public class FakeFodView extends View {
             drawFingerprintGlyph(canvas, cx, cy, baseR * 0.62f);
         }
 
-        // 3. Subtle scanning progress ring while holding
-        if (scanProgress > 0.001f && !unlocking) {
-            float sr = baseR + 2.8f * density;
-            scanRect.set(cx - sr, cy - sr, cx + sr, cy + sr);
-            canvas.drawArc(scanRect, -90f, 360f * scanProgress, false, scanArcPaint);
-        }
-
         canvas.restore();
     }
 
