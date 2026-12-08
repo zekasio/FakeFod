@@ -12,6 +12,7 @@ import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.UserManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,6 +51,7 @@ public class FakeFodHook implements IXposedHookLoadPackage {
 
     private volatile int currentState = 0;
     private volatile boolean isDozing = false;
+    private volatile boolean userUnlocked = false;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
@@ -78,18 +80,21 @@ public class FakeFodHook implements IXposedHookLoadPackage {
         }
     }
 
+    private Bitmap loadDefaultAssetIcon(AssetManager am) {
+        if (am == null) return null;
+        try (InputStream is = am.open("fod_icon.png")) {
+            return BitmapFactory.decodeStream(is);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private Bitmap loadActiveIcon(Context ctx, AssetManager am) {
         Bitmap custom = FodConfig.loadCustomIconViaProvider(ctx);
         if (custom != null) {
             return custom;
         }
-        if (am == null) return null;
-        try (InputStream is = am.open("fod_icon.png")) {
-            return BitmapFactory.decodeStream(is);
-        } catch (Throwable t) {
-            XposedBridge.log(TAG + "Could not load default fod_icon.png: " + t);
-            return null;
-        }
+        return loadDefaultAssetIcon(am);
     }
 
     private View findByName(View root, String idName) {
@@ -202,10 +207,13 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                         ViewGroup root = (ViewGroup) param.thisObject;
                         Context ctx = root.getContext();
 
-                        config = FodConfig.loadFromProvider(ctx);
+                        UserManager um = (UserManager) ctx.getSystemService(Context.USER_SERVICE);
+                        userUnlocked = (um == null) || um.isUserUnlocked();
+
+                        config = userUnlocked ? FodConfig.loadFromProvider(ctx) : new FodConfig();
                         AssetManager modAssets = getModuleAssets(ctx);
                         cachedModAssets = modAssets;
-                        Bitmap iconBmp = loadActiveIcon(ctx, modAssets);
+                        Bitmap iconBmp = userUnlocked ? loadActiveIcon(ctx, modAssets) : loadDefaultAssetIcon(modAssets);
                         loadedIconVersion = config.iconVersion;
 
                         if (!receiverRegistered) {
@@ -214,6 +222,7 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                             filter.addAction(Intent.ACTION_SCREEN_ON);
                             filter.addAction(Intent.ACTION_SCREEN_OFF);
                             filter.addAction(Intent.ACTION_USER_PRESENT);
+                            filter.addAction(Intent.ACTION_USER_UNLOCKED);
                             filter.addAction(FodConfig.ACTION_UPDATE);
                             ctx.getApplicationContext().registerReceiver(new BroadcastReceiver() {
                                 @Override
@@ -222,6 +231,13 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                                     if (FodConfig.ACTION_UPDATE.equals(act)) {
                                         config = FodConfig.fromIntent(intent, config);
                                         applyConfigToView();
+                                    } else if (Intent.ACTION_USER_UNLOCKED.equals(act)) {
+                                        userUnlocked = true;
+                                        config = FodConfig.loadFromProvider(c);
+                                        loadedIconVersion = -1L;
+                                        applyConfigToView();
+                                        scheduleUpdateVisibility(0);
+                                        XposedBridge.log(TAG + "User unlocked (AFU): reloaded config & custom icon");
                                     } else if (Intent.ACTION_SCREEN_ON.equals(act)) {
                                         isDozing = false;
                                         scheduleUpdateVisibility(0);
@@ -229,6 +245,15 @@ public class FakeFodHook implements IXposedHookLoadPackage {
                                         isDozing = true;
                                         scheduleUpdateVisibility(0);
                                     } else if (Intent.ACTION_USER_PRESENT.equals(act)) {
+                                        if (!userUnlocked) {
+                                            UserManager u2 = (UserManager) c.getSystemService(Context.USER_SERVICE);
+                                            if (u2 != null && u2.isUserUnlocked()) {
+                                                userUnlocked = true;
+                                                config = FodConfig.loadFromProvider(c);
+                                                loadedIconVersion = -1L;
+                                                applyConfigToView();
+                                            }
+                                        }
                                         scheduleUpdateVisibility(0);
                                     }
                                 }
@@ -317,6 +342,12 @@ public class FakeFodHook implements IXposedHookLoadPackage {
     private void syncWithLockscreenFrame() {
         FakeFodView view = fodViewRef.get();
         if (view == null) return;
+
+        // 0. Never show during BFU (Before First Unlock)
+        if (!userUnlocked) {
+            if (view.getVisibility() != View.GONE) view.setVisibility(View.GONE);
+            return;
+        }
 
         // Re-resolve keyguard_status_view lazily if needed (FaceWidget can attach slightly after)
         View kgStatus = kgStatusViewRef.get();
