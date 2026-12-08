@@ -38,7 +38,7 @@
 - **Native One UI & LockStar Lottie Unlock Animations** — Includes 6 Lottie effects (`Ripple`, `Fluid`, `Particle`, `Emoji`, `White Circle`, `Green Circle`) played at `1.0x` native speed.
 - **Seamless Home Screen Transition** — Renders the unlock animation in a hardware-accelerated, non-touchable `WindowManager` overlay so the animation continues smoothly over the Home Screen after unlocking without blocking touches.
 - **Custom Gallery Icon Picker** — Select any PNG/JPG image directly from your gallery (transparent borders are automatically trimmed and scaled to `256×256`), optionally overlay a fingerprint glyph, or switch to the One UI fingerprint icon.
-- **Full Size & Timing Controls** — Customize hold duration (`0–1000 ms`), icon size (`44–96 dp`), animation size (`200–520 dp`), and vertical position (`40–240 dp`) with instant live updates — no reboot required.
+- **Full Size, Speed & Timing Controls** — Customize hold duration (`0–1000 ms`), icon size (`44–96 dp`), animation size (`200–520 dp`), animation speed (`0.25x–3.00x`), and vertical position (`40–240 dp`) with instant live updates — no reboot required.
 
 ## Honest Limitations
 

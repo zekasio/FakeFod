@@ -53,6 +53,7 @@ public class FodEffectOverlay extends View {
     private LottieComposition boundComp = null;
     private int currentBottomDp = 146;
     private int currentAnimSizeDp = 380;
+    private int currentSpeedPct = 100;
     private int lastLayoutBottomDp = -1;
     private int lastLayoutAnimSizeDp = -1;
     private ValueAnimator animator;
@@ -104,10 +105,11 @@ public class FodEffectOverlay extends View {
         }
     }
 
-    public boolean play(final String assetPath, int bottomDp, int animSizeDp) {
+    public boolean play(final String assetPath, int bottomDp, int animSizeDp, int speedPct) {
         currentPath = assetPath;
         currentBottomDp = bottomDp;
         currentAnimSizeDp = Math.max(160, Math.min(600, animSizeDp));
+        currentSpeedPct = Math.max(25, Math.min(300, speedPct));
         LottieComposition cached = CACHE.get(assetPath);
         if (cached != null) {
             return startPlayback(cached);
@@ -143,7 +145,7 @@ public class FodEffectOverlay extends View {
             setVisibility(View.VISIBLE);
         }
 
-        long durationMs = Math.max(400L, (long) comp.getDuration());
+        long durationMs = Math.max(120L, (long) (comp.getDuration() * 100.0 / currentSpeedPct));
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(durationMs);
         animator.setInterpolator(new LinearInterpolator());

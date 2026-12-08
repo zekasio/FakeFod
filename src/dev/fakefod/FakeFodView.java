@@ -249,7 +249,7 @@ public class FakeFodView extends View {
 
     private void playLottieEffect() {
         if (externalOverlay != null) {
-            if (externalOverlay.play(config.getAnimAssetPath(), config.bottomDp, config.animSizeDp)) {
+            if (externalOverlay.play(config.getAnimAssetPath(), config.bottomDp, config.animSizeDp, config.animSpeedPct)) {
                 return;
             }
         }
@@ -258,7 +258,8 @@ public class FakeFodView extends View {
             if (inlineEffectAnimator != null) inlineEffectAnimator.cancel();
             effectActive = true;
             effectDrawable.setProgress(0f);
-            long dur = Math.max(400L, (long) comp.getDuration());
+            int speedPct = Math.max(25, Math.min(300, config.animSpeedPct));
+            long dur = Math.max(120L, (long) (comp.getDuration() * 100.0 / speedPct));
             inlineEffectAnimator = ValueAnimator.ofFloat(0f, 1f);
             inlineEffectAnimator.setDuration(dur);
             inlineEffectAnimator.setInterpolator(new LinearInterpolator());

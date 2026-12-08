@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private TextView holdLabel;
     private TextView sizeLabel;
     private TextView animSizeLabel;
+    private TextView animSpeedLabel;
     private TextView bottomLabel;
     private float d;
 
@@ -200,6 +201,25 @@ public class MainActivity extends Activity {
         });
         sliderCard.addView(animSizeBar);
 
+        // Animation Speed: 0.25x..3.00x (25%..300%, step 5%)
+        animSpeedLabel = makeSliderLabel();
+        sliderCard.addView(animSpeedLabel);
+        SeekBar animSpeedBar = new SeekBar(this);
+        animSpeedBar.setMax(55);
+        animSpeedBar.setProgress(Math.max(0, Math.min(55, (config.animSpeedPct - 25) / 5)));
+        updateAnimSpeedLabel();
+        animSpeedBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                config.animSpeedPct = 25 + (p * 5);
+                updateAnimSpeedLabel();
+                if (fromUser) applyAndBroadcast();
+            }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                previewView.triggerPreviewBurst();
+            }
+        });
+        sliderCard.addView(animSpeedBar);
+
         bottomLabel = makeSliderLabel();
         sliderCard.addView(bottomLabel);
         SeekBar bottomBar = new SeekBar(this);
@@ -322,6 +342,10 @@ public class MainActivity extends Activity {
 
     private void updateAnimSizeLabel() {
         animSizeLabel.setText("Animation Size: " + config.animSizeDp + " dp");
+    }
+
+    private void updateAnimSpeedLabel() {
+        animSpeedLabel.setText(String.format("Animation Speed: %.2fx", config.animSpeedPct / 100f));
     }
 
     private void updateBottomLabel() {
