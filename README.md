@@ -18,18 +18,9 @@
 
 ## Preview
 
-<div align="center">
-<table>
-  <tr>
-    <th align="center">Lockscreen Unlock Demo</th>
-    <th align="center">Settings App</th>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/demo.gif" width="260" alt="FakeFod Lockscreen Demo" /></td>
-    <td align="center"><img src="docs/screenshot_app.png" width="260" alt="FakeFod Settings App" /></td>
-  </tr>
-</table>
-</div>
+<p align="center">
+  <img src="docs/demo.gif" width="280" alt="FakeFod Lockscreen Demo" />
+</p>
 
 ---
 
