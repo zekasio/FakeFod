@@ -32,7 +32,6 @@ import de.robv.android.xposed.XposedBridge;
  */
 public class FodEffectOverlay extends View {
     private static final String TAG = "FakeFOD Overlay: ";
-    private static final int OVERLAY_DP = 260;
     private static final int[] CANDIDATE_TYPES = new int[]{
             2024, // TYPE_NAVIGATION_BAR_PANEL
             2021, // TYPE_SECURE_SYSTEM_OVERLAY
@@ -53,7 +52,9 @@ public class FodEffectOverlay extends View {
     private String currentPath = null;
     private LottieComposition boundComp = null;
     private int currentBottomDp = 146;
+    private int currentAnimSizeDp = 380;
     private int lastLayoutBottomDp = -1;
+    private int lastLayoutAnimSizeDp = -1;
     private ValueAnimator animator;
     private int playSeq = 0;
 
@@ -103,9 +104,10 @@ public class FodEffectOverlay extends View {
         }
     }
 
-    public boolean play(final String assetPath, int bottomDp) {
+    public boolean play(final String assetPath, int bottomDp, int animSizeDp) {
         currentPath = assetPath;
         currentBottomDp = bottomDp;
+        currentAnimSizeDp = Math.max(160, Math.min(600, animSizeDp));
         LottieComposition cached = CACHE.get(assetPath);
         if (cached != null) {
             return startPlayback(cached);
@@ -128,7 +130,7 @@ public class FodEffectOverlay extends View {
         if (!ensureAttached()) {
             return false;
         }
-        if (lastLayoutBottomDp != currentBottomDp) {
+        if (lastLayoutBottomDp != currentBottomDp || lastLayoutAnimSizeDp != currentAnimSizeDp) {
             updatePositionOnly();
         }
         if (boundComp != comp) {
@@ -173,7 +175,7 @@ public class FodEffectOverlay extends View {
     }
 
     private WindowManager.LayoutParams buildParams(int type) {
-        int sizePx = (int) (OVERLAY_DP * density);
+        int sizePx = (int) (currentAnimSizeDp * density);
         int screenH = getResources().getDisplayMetrics().heightPixels;
         int centerYFromTop = screenH - (int) (currentBottomDp * density);
         int topY = centerYFromTop - (sizePx / 2);
@@ -206,6 +208,7 @@ public class FodEffectOverlay extends View {
                 attached = true;
                 activeType = type;
                 lastLayoutBottomDp = currentBottomDp;
+                lastLayoutAnimSizeDp = currentAnimSizeDp;
                 return true;
             } catch (Throwable t) {
                 XposedBridge.log(TAG + "addView failed for type=" + type + ": " + t);
@@ -219,6 +222,7 @@ public class FodEffectOverlay extends View {
         try {
             wm.updateViewLayout(this, buildParams(activeType));
             lastLayoutBottomDp = currentBottomDp;
+            lastLayoutAnimSizeDp = currentAnimSizeDp;
         } catch (Throwable ignored) {}
     }
 

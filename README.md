@@ -18,24 +18,32 @@
 
 ## Preview
 
-<p align="center">
-  <img src="docs/screenshot_app.png" width="320" alt="FakeFod Settings App" />
-</p>
+<div align="center">
+<table>
+  <tr>
+    <th align="center">Lockscreen Unlock Demo</th>
+    <th align="center">Settings App</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/demo.gif" width="260" alt="FakeFod Lockscreen Demo" /></td>
+    <td align="center"><img src="docs/screenshot_app.png" width="260" alt="FakeFod Settings App" /></td>
+  </tr>
+</table>
+</div>
 
 ---
 
 ## Features
 
 - **Native One UI & LockStar Lottie Unlock Animations** — Includes 6 Lottie effects (`Ripple`, `Fluid`, `Particle`, `Emoji`, `White Circle`, `Green Circle`) played at `1.0x` native speed.
-- **Seamless Home Screen Transition** — Renders the unlock animation in a non-touchable `WindowManager` overlay so the animation continues smoothly over the Home Screen after unlocking without blocking touches.
+- **Seamless Home Screen Transition** — Renders the unlock animation in a hardware-accelerated, non-touchable `WindowManager` overlay so the animation continues smoothly over the Home Screen after unlocking without blocking touches.
 - **Custom Gallery Icon Picker** — Select any PNG/JPG image directly from your gallery (transparent borders are automatically trimmed and scaled to `256×256`), optionally overlay a fingerprint glyph, or switch to the One UI fingerprint icon.
-- **Configurable Hold-to-Unlock** — Set hold duration from `0 ms` to `1000 ms` (default `500 ms`) to avoid accidental unlocks.
-- **Live Settings Sync** — Adjust animation, icon, hold duration, size (`44–96 dp`), and vertical position (`40–240 dp`) with instant broadcast updates — no reboot required.
+- **Full Size & Timing Controls** — Customize hold duration (`0–1000 ms`), icon size (`44–96 dp`), animation size (`200–520 dp`), and vertical position (`40–240 dp`) with instant live updates — no reboot required.
 
 ## Honest Limitations
 
 - **No-Password / Swipe Lockscreen Only** — FakeFod dismisses the lockscreen via `KeyguardViewMediator.dismiss(null, null)`. It does **not** bypass PIN, pattern, or password security.
-- **No LockStar FOD Editor Integration** — This is a standalone overlay inside `com.android.systemui` (`NotificationShadeWindowView`), not a hardware biometric sensor. LockStar's built-in fingerprint customization menu will not control FakeFod (use the **Fake FOD** app instead to customize icons, animations, and position).
+- **No LockStar FOD Editor Integration** — This is a standalone overlay inside `com.android.systemui` (`NotificationShadeWindowView`), not a hardware biometric sensor. LockStar's built-in fingerprint customization menu will not control FakeFod (use the **Fake FOD** app instead to customize icons, animations, sizes, and position).
 
 ---
 
@@ -44,7 +52,7 @@
 1. Download the latest `FakeFOD.apk` from [**Releases**](https://github.com/zekasio/FakeFod/releases/latest) and install it.
 2. Open **LSPosed / Vector** → enable **Fake FOD** → ensure **`com.android.systemui`** is checked in Scope.
 3. Restart `SystemUI` (or reboot once).
-4. Open the **Fake FOD** app to pick your animation, custom icon, hold duration, size, and height.
+4. Open the **Fake FOD** app to pick your animation, custom icon, hold duration, icon/animation size, and height.
 
 ## Requirements
 

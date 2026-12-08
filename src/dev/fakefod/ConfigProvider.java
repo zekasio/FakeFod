@@ -19,8 +19,8 @@ public class ConfigProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
         FodConfig c = FodConfig.loadFromPrefs(getContext());
-        MatrixCursor mc = new MatrixCursor(new String[]{"animStyle", "iconStyle", "holdMs", "sizeDp", "bottomDp", "iconVersion"});
-        mc.addRow(new Object[]{c.animStyle, c.iconStyle, c.holdMs, c.sizeDp, c.bottomDp, c.iconVersion});
+        MatrixCursor mc = new MatrixCursor(new String[]{"animStyle", "iconStyle", "holdMs", "sizeDp", "bottomDp", "iconVersion", "animSizeDp"});
+        mc.addRow(new Object[]{c.animStyle, c.iconStyle, c.holdMs, c.sizeDp, c.bottomDp, c.iconVersion, c.animSizeDp});
         return mc;
     }
 

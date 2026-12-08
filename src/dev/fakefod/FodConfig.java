@@ -59,6 +59,7 @@ public class FodConfig {
     public int iconStyle = ICON_CUSTOM_PURE;
     public int holdMs = 500;
     public int sizeDp = 64;
+    public int animSizeDp = 380;
     public int bottomDp = 146;
     public long iconVersion = 0L;
 
@@ -101,6 +102,7 @@ public class FodConfig {
         c.iconStyle = sp.getInt("iconStyle", ICON_CUSTOM_PURE);
         c.holdMs = sp.getInt("holdMs", 500);
         c.sizeDp = sp.getInt("sizeDp", 64);
+        c.animSizeDp = sp.getInt("animSizeDp", 380);
         c.bottomDp = sp.getInt("bottomDp", 146);
         c.iconVersion = sp.getLong("iconVersion", 0L);
         return c;
@@ -112,6 +114,7 @@ public class FodConfig {
                 .putInt("iconStyle", iconStyle)
                 .putInt("holdMs", holdMs)
                 .putInt("sizeDp", sizeDp)
+                .putInt("animSizeDp", animSizeDp)
                 .putInt("bottomDp", bottomDp)
                 .putLong("iconVersion", iconVersion)
                 .apply();
@@ -123,6 +126,7 @@ public class FodConfig {
         i.putExtra("iconStyle", iconStyle);
         i.putExtra("holdMs", holdMs);
         i.putExtra("sizeDp", sizeDp);
+        i.putExtra("animSizeDp", animSizeDp);
         i.putExtra("bottomDp", bottomDp);
         i.putExtra("iconVersion", iconVersion);
         return i;
@@ -134,6 +138,7 @@ public class FodConfig {
         c.iconStyle = i.getIntExtra("iconStyle", fallback.iconStyle);
         c.holdMs = i.getIntExtra("holdMs", fallback.holdMs);
         c.sizeDp = i.getIntExtra("sizeDp", fallback.sizeDp);
+        c.animSizeDp = i.getIntExtra("animSizeDp", fallback.animSizeDp);
         c.bottomDp = i.getIntExtra("bottomDp", fallback.bottomDp);
         c.iconVersion = i.getLongExtra("iconVersion", fallback.iconVersion);
         return c;
@@ -152,6 +157,9 @@ public class FodConfig {
                 c.bottomDp = cur.getInt(4);
                 if (cur.getColumnCount() > 5) {
                     c.iconVersion = cur.getLong(5);
+                }
+                if (cur.getColumnCount() > 6) {
+                    c.animSizeDp = cur.getInt(6);
                 }
             }
         } catch (Throwable ignored) {

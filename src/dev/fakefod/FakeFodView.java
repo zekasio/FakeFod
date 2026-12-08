@@ -190,9 +190,11 @@ public class FakeFodView extends View {
         float cy = getHeight() / 2f;
         float baseR = (config.sizeDp * 0.5f) * density;
 
-        // 1. Original Samsung One UI / LockStar Lottie animation behind & around the FOD icon
+        // 1. Inline Lottie animation (used in MainActivity preview)
         if (effectActive && effectDrawable.getComposition() != null) {
-            int animSize = Math.min(getWidth(), getHeight());
+            int maxDim = Math.min(getWidth(), getHeight());
+            int desiredPx = (int) (config.animSizeDp * 0.65f * density);
+            int animSize = Math.max((int) (baseR * 2.2f), Math.min(maxDim, desiredPx));
             int left = (int) (cx - animSize / 2f);
             int top = (int) (cy - animSize / 2f);
             effectDrawable.setBounds(left, top, left + animSize, top + animSize);
@@ -247,7 +249,7 @@ public class FakeFodView extends View {
 
     private void playLottieEffect() {
         if (externalOverlay != null) {
-            if (externalOverlay.play(config.getAnimAssetPath(), config.bottomDp)) {
+            if (externalOverlay.play(config.getAnimAssetPath(), config.bottomDp, config.animSizeDp)) {
                 return;
             }
         }

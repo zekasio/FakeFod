@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private FakeFodView previewView;
     private TextView holdLabel;
     private TextView sizeLabel;
+    private TextView animSizeLabel;
     private TextView bottomLabel;
     private float d;
 
@@ -164,6 +165,7 @@ public class MainActivity extends Activity {
         });
         sliderCard.addView(holdBar);
 
+        // Size: 44..96dp
         sizeLabel = makeSliderLabel();
         sliderCard.addView(sizeLabel);
         SeekBar sizeBar = new SeekBar(this);
@@ -178,6 +180,25 @@ public class MainActivity extends Activity {
             }
         });
         sliderCard.addView(sizeBar);
+
+        // Animation Size: 200..520dp (step 10dp)
+        animSizeLabel = makeSliderLabel();
+        sliderCard.addView(animSizeLabel);
+        SeekBar animSizeBar = new SeekBar(this);
+        animSizeBar.setMax(32);
+        animSizeBar.setProgress(Math.max(0, Math.min(32, (config.animSizeDp - 200) / 10)));
+        updateAnimSizeLabel();
+        animSizeBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
+                config.animSizeDp = 200 + (p * 10);
+                updateAnimSizeLabel();
+                if (fromUser) applyAndBroadcast();
+            }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                previewView.triggerPreviewBurst();
+            }
+        });
+        sliderCard.addView(animSizeBar);
 
         bottomLabel = makeSliderLabel();
         sliderCard.addView(bottomLabel);
@@ -297,6 +318,10 @@ public class MainActivity extends Activity {
 
     private void updateSizeLabel() {
         sizeLabel.setText("Icon Size: " + config.sizeDp + " dp");
+    }
+
+    private void updateAnimSizeLabel() {
+        animSizeLabel.setText("Animation Size: " + config.animSizeDp + " dp");
     }
 
     private void updateBottomLabel() {
