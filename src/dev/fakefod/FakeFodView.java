@@ -199,11 +199,7 @@ public class FakeFodView extends View {
             effectDrawable.draw(canvas);
         }
 
-        float scale = 1f + 0.06f * scanProgress;
-        canvas.save();
-        canvas.scale(scale, scale, cx, cy);
-
-        // 2. Icon rendering
+        // 2. Icon rendering (uses GPU View scaleX/scaleY instead of software invalidate loops)
         boolean useCustom = (customIcon != null) && (config.iconStyle != FodConfig.ICON_ONEUI_FP);
         if (useCustom) {
             iconRect.set(cx - baseR, cy - baseR, cx + baseR, cy + baseR);
@@ -224,8 +220,6 @@ public class FakeFodView extends View {
             fpPaint.setColor(Color.argb(240, 255, 255, 255));
             drawFingerprintGlyph(canvas, cx, cy, baseR * 0.62f);
         }
-
-        canvas.restore();
     }
 
     private void drawFingerprintGlyph(Canvas canvas, float cx, float cy, float u) {
@@ -333,13 +327,10 @@ public class FakeFodView extends View {
         }
 
         isHolding = true;
+        animate().scaleX(1.06f).scaleY(1.06f).setDuration(120).start();
         scanAnimator = ValueAnimator.ofFloat(0f, 1f);
         scanAnimator.setDuration(config.holdMs);
         scanAnimator.setInterpolator(new LinearInterpolator());
-        scanAnimator.addUpdateListener(a -> {
-            scanProgress = (float) a.getAnimatedValue();
-            invalidate();
-        });
         scanAnimator.addListener(new AnimatorListenerAdapter() {
             private boolean canceled = false;
 
@@ -353,13 +344,12 @@ public class FakeFodView extends View {
                 if (!canceled && isHolding && !unlocking) {
                     isHolding = false;
                     unlocking = true;
-                    scanProgress = 0f;
+                    setScaleX(1f);
+                    setScaleY(1f);
                     performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-                    invalidate();
                     if (onUnlock != null) {
                         onUnlock.run();
                     }
-                    // Do NOT cancel the Lottie effect! Let it finish naturally at 1.0x speed over the Home Screen.
                     postDelayed(() -> unlocking = false, 200);
                 }
             }
@@ -369,13 +359,10 @@ public class FakeFodView extends View {
 
     private void cancelScan() {
         isHolding = false;
+        animate().scaleX(1f).scaleY(1f).setDuration(100).start();
         if (scanAnimator != null) {
             scanAnimator.cancel();
             scanAnimator = null;
-        }
-        if (scanProgress > 0f) {
-            scanProgress = 0f;
-            invalidate();
         }
         if (!unlocking) {
             stopLottieEffect();

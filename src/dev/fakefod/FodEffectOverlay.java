@@ -16,6 +16,7 @@ import com.airbnb.lottie.LottieComposition;
 import com.airbnb.lottie.LottieCompositionFactory;
 import com.airbnb.lottie.LottieDrawable;
 import com.airbnb.lottie.LottieResult;
+import com.airbnb.lottie.RenderMode;
 
 import java.io.InputStream;
 import java.util.Map;
@@ -26,15 +27,14 @@ import java.util.concurrent.Executors;
 import de.robv.android.xposed.XposedBridge;
 
 /**
- * Non-touchable WindowManager overlay (TYPE_NAVIGATION_BAR_PANEL) driven by an explicit
- * ValueAnimator at exact 1.0x native Samsung Lottie duration so it renders reliably over
- * BOTH the Lockscreen and the Home Screen after unlock.
+ * Hardware-accelerated, pre-attached non-touchable WindowManager overlay.
+ * Avoids wm.addView / setComposition stalls during the lockscreen unlock transition.
  */
 public class FodEffectOverlay extends View {
     private static final String TAG = "FakeFOD Overlay: ";
-    private static final int OVERLAY_DP = 340;
+    private static final int OVERLAY_DP = 260;
     private static final int[] CANDIDATE_TYPES = new int[]{
-            2024, // TYPE_NAVIGATION_BAR_PANEL (above NotificationShade & Home)
+            2024, // TYPE_NAVIGATION_BAR_PANEL
             2021, // TYPE_SECURE_SYSTEM_OVERLAY
             2017, // TYPE_STATUS_BAR_SUB_PANEL
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY // 2038
@@ -51,7 +51,9 @@ public class FodEffectOverlay extends View {
     private boolean attached = false;
     private int activeType = -1;
     private String currentPath = null;
+    private LottieComposition boundComp = null;
     private int currentBottomDp = 146;
+    private int lastLayoutBottomDp = -1;
     private ValueAnimator animator;
     private int playSeq = 0;
 
@@ -61,14 +63,30 @@ public class FodEffectOverlay extends View {
         this.assetManager = assetManager;
         this.density = context.getResources().getDisplayMetrics().density;
 
+        setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        setVisibility(View.GONE);
+
         lottieDrawable.setCallback(this);
         lottieDrawable.setImagesAssetsFolder("");
+        lottieDrawable.setRenderMode(RenderMode.HARDWARE);
+        lottieDrawable.setApplyingOpacityToLayersEnabled(false);
         lottieDrawable.setRepeatCount(0);
     }
 
     public void preload(final String assetPath) {
-        if (assetManager == null || assetPath == null || CACHE.containsKey(assetPath)) return;
-        EXEC.execute(() -> loadComposition(assetPath));
+        if (assetManager == null || assetPath == null) return;
+        EXEC.execute(() -> {
+            LottieComposition comp = loadComposition(assetPath);
+            if (comp != null) {
+                post(() -> {
+                    ensureAttached();
+                    if (boundComp == null) {
+                        boundComp = comp;
+                        lottieDrawable.setComposition(comp);
+                    }
+                });
+            }
+        });
     }
 
     private LottieComposition loadComposition(String assetPath) {
@@ -90,47 +108,53 @@ public class FodEffectOverlay extends View {
         currentBottomDp = bottomDp;
         LottieComposition cached = CACHE.get(assetPath);
         if (cached != null) {
-            return startPlayback(cached, assetPath);
+            return startPlayback(cached);
         }
         EXEC.execute(() -> {
             LottieComposition comp = loadComposition(assetPath);
             if (comp != null && assetPath.equals(currentPath)) {
-                post(() -> startPlayback(comp, assetPath));
+                post(() -> startPlayback(comp));
             }
         });
         return true;
     }
 
-    private boolean startPlayback(LottieComposition comp, String assetPath) {
+    private boolean startPlayback(LottieComposition comp) {
         final int mySeq = ++playSeq;
         if (animator != null) {
             animator.cancel();
             animator = null;
         }
-        if (!attachOrUpdateLayout()) {
+        if (!ensureAttached()) {
             return false;
         }
+        if (lastLayoutBottomDp != currentBottomDp) {
+            updatePositionOnly();
+        }
+        if (boundComp != comp) {
+            boundComp = comp;
+            lottieDrawable.setComposition(comp);
+        }
 
-        lottieDrawable.setComposition(comp);
         lottieDrawable.setProgress(0f);
+        if (getVisibility() != View.VISIBLE) {
+            setVisibility(View.VISIBLE);
+        }
 
         long durationMs = Math.max(400L, (long) comp.getDuration());
-        XposedBridge.log(TAG + "Playing " + assetPath + " dur=" + durationMs + "ms");
-
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(durationMs);
         animator.setInterpolator(new LinearInterpolator());
         animator.addUpdateListener(a -> {
             if (mySeq != playSeq) return;
-            float p = (float) a.getAnimatedValue();
-            lottieDrawable.setProgress(p);
+            lottieDrawable.setProgress((float) a.getAnimatedValue());
             invalidate();
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
                 if (mySeq == playSeq) {
-                    detachSafe();
+                    setVisibility(View.GONE);
                 }
             }
         });
@@ -145,7 +169,7 @@ public class FodEffectOverlay extends View {
             animator.cancel();
             animator = null;
         }
-        detachSafe();
+        setVisibility(View.GONE);
     }
 
     private WindowManager.LayoutParams buildParams(int type) {
@@ -171,21 +195,17 @@ public class FodEffectOverlay extends View {
         return lp;
     }
 
-    private boolean attachOrUpdateLayout() {
+    private boolean ensureAttached() {
         if (wm == null) return false;
         if (attached && activeType != -1) {
-            try {
-                wm.updateViewLayout(this, buildParams(activeType));
-                return true;
-            } catch (Throwable t) {
-                detachSafe();
-            }
+            return true;
         }
         for (int type : CANDIDATE_TYPES) {
             try {
                 wm.addView(this, buildParams(type));
                 attached = true;
                 activeType = type;
+                lastLayoutBottomDp = currentBottomDp;
                 return true;
             } catch (Throwable t) {
                 XposedBridge.log(TAG + "addView failed for type=" + type + ": " + t);
@@ -194,18 +214,18 @@ public class FodEffectOverlay extends View {
         return false;
     }
 
-    private void detachSafe() {
-        if (!attached || wm == null) return;
+    private void updatePositionOnly() {
+        if (!attached || wm == null || activeType == -1) return;
         try {
-            wm.removeViewImmediate(this);
+            wm.updateViewLayout(this, buildParams(activeType));
+            lastLayoutBottomDp = currentBottomDp;
         } catch (Throwable ignored) {}
-        attached = false;
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (lottieDrawable.getComposition() == null) return;
+        if (getVisibility() != View.VISIBLE || lottieDrawable.getComposition() == null) return;
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;

@@ -30,7 +30,7 @@ public class FakeFodHook implements IXposedHookLoadPackage {
     private static final String SYSTEMUI_PKG = "com.android.systemui";
     private static final String MODULE_PKG = "dev.fakefod";
     private static final int STATE_KEYGUARD = 1;
-    private static final int CANVAS_DP = 320; // Full room for 1440x1440 One UI Lottie animations
+    private static final int CANVAS_DP = 128; // Compact hardware-friendly FOD hit box (Lottie plays in FodEffectOverlay)
 
     private volatile Handler mainHandler;
     private volatile WeakReference<Object> mediatorRef = new WeakReference<>(null);
