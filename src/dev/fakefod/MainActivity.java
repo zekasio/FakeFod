@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Orijinal One UI Lottie animasyonları & özel ikon seçici");
+        subtitle.setText("One UI Lottie unlock animations & custom FOD icon");
         subtitle.setTextSize(13f);
         subtitle.setTextColor(Color.parseColor("#9BA3B4"));
         subtitle.setPadding(0, dp(4), 0, dp(16));
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         LinearLayout previewCard = makeCard();
         previewCard.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView prevHint = new TextView(this);
-        prevHint.setText("Canlı Önizleme — Basılı tutup efekti test et");
+        prevHint.setText("Live Preview — Hold to test the unlock effect");
         prevHint.setTextSize(13f);
         prevHint.setTextColor(Color.parseColor("#B8C4DA"));
         previewCard.addView(prevHint);
@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         previewBox.setLayoutParams(pbLp);
 
         previewView = new FakeFodView(this, getAssets(), iconBmp, config, () ->
-                Toast.makeText(MainActivity.this, "Kilit açıldı!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(MainActivity.this, "Unlocked!", Toast.LENGTH_SHORT).show()
         );
         FrameLayout.LayoutParams fvLp = new FrameLayout.LayoutParams(dp(260), dp(260));
         fvLp.gravity = Gravity.CENTER;
@@ -91,20 +91,20 @@ public class MainActivity extends Activity {
 
         // Custom icon picker card
         LinearLayout pickerCard = makeCard();
-        pickerCard.addView(makeSectionTitle("Özel İkon Resmi (PNG / JPG)"));
+        pickerCard.addView(makeSectionTitle("Custom Icon (PNG / JPG)"));
 
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setWeightSum(2f);
 
-        Button pickBtn = makeButton("Galeriden Resim Seç", Color.parseColor("#2B6CB0"));
-        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, dp(46), 1.25f);
+        Button pickBtn = makeButton("Pick Image from Gallery", Color.parseColor("#2B6CB0"));
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, dp(46), 1.3f);
         lp1.rightMargin = dp(8);
         pickBtn.setLayoutParams(lp1);
         pickBtn.setOnClickListener(v -> openImagePicker());
 
-        Button resetBtn = makeButton("Varsayılan", Color.parseColor("#2D3442"));
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, dp(46), 0.75f);
+        Button resetBtn = makeButton("Reset", Color.parseColor("#2D3442"));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, dp(46), 0.7f);
         resetBtn.setLayoutParams(lp2);
         resetBtn.setOnClickListener(v -> resetCustomIcon());
 
@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
 
         // Animation selector card
         LinearLayout animCard = makeCard();
-        animCard.addView(makeSectionTitle("Orijinal One UI / LockStar Animasyonu"));
+        animCard.addView(makeSectionTitle("Unlock Animation"));
         RadioGroup animGroup = new RadioGroup(this);
         for (int i = 0; i < FodConfig.ANIM_NAMES.length; i++) {
             final int idx = i;
@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
 
         // Sliders card
         LinearLayout sliderCard = makeCard();
-        sliderCard.addView(makeSectionTitle("Süre, Boyut ve Konum"));
+        sliderCard.addView(makeSectionTitle("Timing, Size & Position"));
 
         holdLabel = makeSliderLabel();
         sliderCard.addView(holdLabel);
@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
         Bitmap bmp = FodConfig.loadCustomIconLocal(this);
         previewView.setCustomIcon(bmp);
         applyAndBroadcast();
-        Toast.makeText(this, "Varsayılan ikona dönüldü", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Reset to default icon", Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -229,7 +229,7 @@ public class MainActivity extends Activity {
         try (InputStream is = getContentResolver().openInputStream(uri)) {
             Bitmap raw = BitmapFactory.decodeStream(is);
             if (raw == null) {
-                Toast.makeText(this, "Resim okunamadı", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Failed to decode image", Toast.LENGTH_SHORT).show();
                 return;
             }
             Bitmap trimmed = trimTransparentAndResize(raw, 256);
@@ -245,9 +245,9 @@ public class MainActivity extends Activity {
             }
             previewView.setCustomIcon(trimmed);
             applyAndBroadcast();
-            Toast.makeText(this, "Özel ikon kilit ekranına uygulandı!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Custom icon applied!", Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
-            Toast.makeText(this, "Hata: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -292,15 +292,15 @@ public class MainActivity extends Activity {
     }
 
     private void updateHoldLabel() {
-        holdLabel.setText(String.format("Basılı Tutma Süresi: %.2f sn (%d ms)", config.holdMs / 1000f, config.holdMs));
+        holdLabel.setText(String.format("Hold Duration: %.2f s (%d ms)", config.holdMs / 1000f, config.holdMs));
     }
 
     private void updateSizeLabel() {
-        sizeLabel.setText("İkon Boyutu: " + config.sizeDp + " dp");
+        sizeLabel.setText("Icon Size: " + config.sizeDp + " dp");
     }
 
     private void updateBottomLabel() {
-        bottomLabel.setText("Alttan Yükseklik: " + config.bottomDp + " dp");
+        bottomLabel.setText("Bottom Offset: " + config.bottomDp + " dp");
     }
 
     private Button makeButton(String text, int bgColor) {

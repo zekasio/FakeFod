@@ -32,12 +32,12 @@ public class FodConfig {
     public static final int ICON_ONEUI_FP = 2;
 
     public static final String[] ANIM_NAMES = new String[]{
-            "One UI — Ripple (Orijinal Dalga)",
-            "LockStar — Fluid (Orijinal Sıvı)",
-            "LockStar — Particle (Orijinal Parçacık)",
-            "LockStar — Emoji (Orijinal)",
-            "One UI — White Circle (Orijinal Beyaz)",
-            "One UI — Green Circle (Orijinal Yeşil)"
+            "One UI — Ripple",
+            "LockStar — Fluid",
+            "LockStar — Particle",
+            "LockStar — Emoji",
+            "One UI — White Circle",
+            "One UI — Green Circle"
     };
 
     public static final String[] ANIM_FILES = new String[]{
@@ -50,9 +50,9 @@ public class FodConfig {
     };
 
     public static final String[] ICON_NAMES = new String[]{
-            "Özel İkon / Küre (Saf)",
-            "Özel İkon + Parmak İzi Çizgisi",
-            "Orijinal One UI Parmak İzi"
+            "Custom Icon (Clean)",
+            "Custom Icon + Fingerprint Glyph",
+            "One UI Fingerprint Icon"
     };
 
     public int animStyle = ANIM_RIPPLE;

@@ -1,20 +1,62 @@
+<div align="center">
+
+<img src="assets/fod_icon.png" width="96" height="96" alt="FakeFod Icon" />
+
 # FakeFod
 
-An Xposed / Vector module for **Samsung One UI 8 (Android 16)** that adds a customizable **Fingerprint-on-Display (FOD)** unlock button to the lockscreen for devices without a working physical FOD sensor (e.g. aftermarket LCD replacements).
+**One UI Lockscreen Fake FOD (Fingerprint-on-Display) Xposed Module**
+
+[![Release](https://img.shields.io/github/v/release/zekasio/FakeFod?style=for-the-badge&color=2b6cb0)](https://github.com/zekasio/FakeFod/releases/latest)
+[![Platform](https://img.shields.io/badge/Android-12--16%20(One%20UI%208)-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/zekasio/FakeFod)
+[![Xposed](https://img.shields.io/badge/Xposed-LSPosed%20%2F%20Vector-6c5ce7?style=for-the-badge)](https://github.com/zekasio/FakeFod)
+
+*A lightweight Xposed module for rooted Samsung One UI devices without a working physical fingerprint sensor (e.g. aftermarket LCD screen replacements). Adds an interactive FOD unlock button on the lockscreen with native One UI Lottie unlock animations and a custom gallery icon picker.*
+
+</div>
+
+---
+
+## Preview
+
+<p align="center">
+  <img src="docs/screenshot_app.png" width="320" alt="FakeFod Settings App" />
+</p>
+
+---
 
 ## Features
-- **Original One UI & LockStar Lottie Animations** — Plays native `1.0x` speed Lottie unlock animations (`Ripple`, `Fluid`, `Particle`, `Emoji`, `White Circle`, `Green Circle`), continuing smoothly over the Home Screen via a non-touchable `WindowManager` overlay.
-- **Custom Gallery Icon Picker** — Pick any PNG/JPG image directly from your gallery (auto-trims transparent borders and scales to 256×256), with optional fingerprint glyph overlay or the native One UI fingerprint icon.
-- **Configurable Hold-to-Unlock** — Smooth scanning progress ring (`0 ms` – `1000 ms`, default `500 ms`) to prevent accidental unlocks.
-- **Adjustable Size & Height** — Move the FOD button vertically (`40 dp` – `240 dp`) and resize (`44 dp` – `96 dp`) with instant live preview and broadcast sync (no reboot required).
+
+- **Native One UI & LockStar Lottie Unlock Animations** — Includes 6 Lottie effects (`Ripple`, `Fluid`, `Particle`, `Emoji`, `White Circle`, `Green Circle`) played at `1.0x` native speed.
+- **Seamless Home Screen Transition** — Renders the unlock animation in a non-touchable `WindowManager` overlay so the animation continues smoothly over the Home Screen after unlocking without blocking touches.
+- **Custom Gallery Icon Picker** — Select any PNG/JPG image directly from your gallery (transparent borders are automatically trimmed and scaled to `256×256`), optionally overlay a fingerprint glyph, or switch to the One UI fingerprint icon.
+- **Configurable Hold-to-Unlock** — Set hold duration from `0 ms` to `1000 ms` (default `500 ms`) to avoid accidental unlocks.
+- **Live Settings Sync** — Adjust animation, icon, hold duration, size (`44–96 dp`), and vertical position (`40–240 dp`) with instant broadcast updates — no reboot required.
+
+## Honest Limitations
+
+- **No-Password / Swipe Lockscreen Only** — FakeFod dismisses the lockscreen via `KeyguardViewMediator.dismiss(null, null)`. It does **not** bypass PIN, pattern, or password security.
+- **No LockStar FOD Editor Integration** — This is a standalone overlay inside `com.android.systemui` (`NotificationShadeWindowView`), not a hardware biometric sensor. LockStar's built-in fingerprint customization menu will not control FakeFod (use the **Fake FOD** app instead to customize icons, animations, and position).
+
+---
+
+## Installation
+
+1. Download the latest `FakeFOD.apk` from [**Releases**](https://github.com/zekasio/FakeFod/releases/latest) and install it.
+2. Open **LSPosed / Vector** → enable **Fake FOD** → ensure **`com.android.systemui`** is checked in Scope.
+3. Restart `SystemUI` (or reboot once).
+4. Open the **Fake FOD** app to pick your animation, custom icon, hold duration, size, and height.
 
 ## Requirements
-- Rooted Samsung One UI device (Android 12–16 / tested on One UI 8 SDK 36)
-- Zygisk (Zygisk Next / ReZygisk) + LSPosed / Vector
-- Scope: `com.android.systemui`
 
-## Building (Termux / Linux)
+- Rooted Samsung device running **One UI** (tested on **One UI 8 / Android 16, SDK 36**)
+- **Zygisk** (Zygisk Next / ReZygisk / NeoZygisk) + **LSPosed / Vector**
+
+---
+
+## Building from Source (Termux / Linux)
+
+Place `android.jar`, `lottie.jar`, `okio.jar`, `collection.jar`, and `core.jar` in `libs/`, then run:
+
 ```bash
 ./build.sh
 ```
-Requires `openjdk-17+`, `aapt2`, `d8`, `apksigner`, `zip`, and `libs/android.jar`, `libs/lottie.jar`, `libs/okio.jar`, `libs/collection.jar`, `libs/core.jar`.
